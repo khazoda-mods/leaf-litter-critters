@@ -16,12 +16,17 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        versions("26.1", "26.2", "26.3")
+        versions("26.1", "26.2", "26.3", "26.4")
         vcsVersion = "26.1"
     }
 }
 
 rootProject.name = "Leaf Litter Critters"
+
+gradle.beforeProject {
+//    todo: comment out before commit. uncomment for khazodacore local maven
+//    repositories.mavenLocal { content { includeGroup("com.khazoda") } }
+}
 
 if (providers.gradleProperty("neoforge").isPresent) {
     include(":neoforge")

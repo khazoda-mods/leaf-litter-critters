@@ -1,5 +1,6 @@
 plugins {
-    id("net.neoforged.moddev") version "2.0.148"
+    // https://plugins.gradle.org/plugin/net.neoforged.moddev
+    id("net.neoforged.moddev") version "2.0.151"
 }
 
 val minecraft = providers.gradleProperty("neoforge").get()
