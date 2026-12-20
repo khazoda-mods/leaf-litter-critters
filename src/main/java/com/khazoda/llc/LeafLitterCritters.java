@@ -48,7 +48,7 @@ public final class LeafLitterCritters {
     Minecraft minecraft = Minecraft.getInstance();
     ParticleStatus setting = minecraft.options.particles().get();
     return setting != ParticleStatus.MINIMAL && minecraft.getCameraEntity() != null
-        && minecraft.getCameraEntity().distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) <= 32 * 32
-        && (setting != ParticleStatus.DECREASED || !level.getRandom().nextBoolean());
+      && minecraft.getCameraEntity().distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) <= 32 * 32
+      && (setting != ParticleStatus.DECREASED || !level.getRandom().nextBoolean());
   }
 }

@@ -27,7 +27,7 @@ on:
         description: Release channel
         default: STABLE
         type: choice
-        options: [STABLE, BETA, ALPHA]
+        options: [ STABLE, BETA, ALPHA ]
 
 permissions:
   contents: write

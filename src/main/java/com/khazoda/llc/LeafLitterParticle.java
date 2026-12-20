@@ -44,8 +44,8 @@ final class LeafLitterParticle extends CritterParticle {
 
   static CritterParticle create(ClientLevel level, BlockPos pos, double x, double y, double z, SpawnCause cause) {
     Critter species = cause == SpawnCause.MOB_DEATH
-        ? (level.getRandom().nextBoolean() ? Critter.WORM : Critter.WOODLOUSE)
-        : CritterPools.choose(level, pos);
+      ? (level.getRandom().nextBoolean() ? Critter.WORM : Critter.WOODLOUSE)
+      : CritterPools.choose(level, pos);
     return species == YELLOW_FLAT_FOOTED_FLY ? new YellowFlyParticle(level, x, y, z, cause) : new LeafLitterParticle(level, x, y, z, species, cause);
   }
 

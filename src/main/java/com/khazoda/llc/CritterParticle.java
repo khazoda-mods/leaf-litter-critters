@@ -87,9 +87,7 @@ abstract class CritterParticle extends SingleQuadParticle {
   }
 
   private static TextureAtlasSprite sprite(Critter species, int frame) {
-    return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES)
-        .getSprite(Identifier.fromNamespaceAndPath("llc", species.texture
-            + (CritterConfig.CONFIG.get(CritterConfig.BITESIZE_BUGS) ? "_bitesize" : "_" + frame)));
+    return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(Identifier.fromNamespaceAndPath("llc", species.texture + (CritterConfig.CONFIG.get(CritterConfig.BITESIZE_BUGS) ? "_bitesize" : "_" + frame)));
   }
 
   protected final int lifespan(int normalTicks, int transitionTicks, SpawnCause cause) {
@@ -165,9 +163,7 @@ abstract class CritterParticle extends SingleQuadParticle {
   }
 
   private boolean pathBlocked(double nextX, double nextY, double nextZ, Fluid fluids) {
-    var hit = level.clip(
-        new ClipContext(new Vec3(x, y, z),
-            new Vec3(nextX, nextY, nextZ), ClipContext.Block.COLLIDER, fluids, Minecraft.getInstance().player));
+    var hit = level.clip(new ClipContext(new Vec3(x, y, z), new Vec3(nextX, nextY, nextZ), ClipContext.Block.COLLIDER, fluids, Minecraft.getInstance().player));
     return hit.getType() != HitResult.Type.MISS;
   }
 
