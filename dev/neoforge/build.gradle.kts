@@ -3,8 +3,8 @@ plugins {
   id("net.neoforged.moddev") version "2.0.151"
 }
 
-val minecraft = providers.gradleProperty("neoforge").get()
 val controller = rootProject.extensions.getByType<dev.kikugie.stonecutter.controller.StonecutterControllerExtension>()
+val minecraft = providers.gradleProperty("neoforge").getOrElse((controller.current ?: controller.vcsVersion).version)
 require(minecraft in controller.tree.nodes.map { it.metadata.version }) {
   "Unsupported NeoForge test version: $minecraft"
 }
@@ -12,9 +12,7 @@ val target = evaluationDependsOn(":$minecraft")
 val sc = target.extensions.getByType<dev.kikugie.stonecutter.build.StonecutterBuildExtension>()
 fun prop(name: String): String = sc.properties[name]
 val neoVersion = prop("deps.neo_loader")
-val modVersion = rootProject.property("mod.version") as String
-val modId = rootProject.property("mod.id") as String
-val universalJar = rootProject.layout.projectDirectory.file("versions/$minecraft/build/libs/$modId-$modVersion+$minecraft.jar")
+val universalJar = target.tasks.named<Jar>("jar").flatMap { it.archiveFile }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(prop("deps.java").toInt())
 
@@ -26,7 +24,7 @@ repositories {
 
 dependencies {
   runtimeOnly("com.khazoda:khazodacore-neoforge:${prop("deps.khazodacore")}+$minecraft")
-  runtimeOnly(files(universalJar).builtBy(":$minecraft:jar"))
+  runtimeOnly(files(universalJar))
 }
 
 neoForge {

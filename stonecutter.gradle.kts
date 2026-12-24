@@ -1,120 +1,63 @@
-import me.modmuss50.mpp.ReleaseType
-import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
-
 plugins {
   id("dev.kikugie.stonecutter")
   // https://fabricmc.net/develop/
   id("net.fabricmc.fabric-loom") version "1.20-SNAPSHOT" apply false
-  id("me.modmuss50.mod-publish-plugin") version "2.2.1"
+  id("me.modmuss50.mod-publish-plugin") version "2.2.1" apply false
 }
 
 stonecutter active "26.1"
 
-stonecutter parameters {
-  properties { tags(current.version) }
-}
-
-val modId = property("mod.id") as String
-val modName = property("mod.name") as String
-val modVersion = property("mod.version") as String
-val artifactDirectory = layout.buildDirectory.dir("libs/$modVersion")
-
-tasks.register<Sync>("buildAll") {
-  group = "build"
-  description = "Builds and collects universal jars for every Minecraft version"
-  dependsOn(stonecutter.tree.nodes.map { ":${it.metadata.project}:build" })
-  stonecutter.tree.nodes.forEach {
-    from(layout.projectDirectory.dir("versions/${it.metadata.project}/build/libs")) {
-      include("$modId-$modVersion+${it.metadata.version}.jar", "$modId-$modVersion+${it.metadata.version}-sources.jar")
-    }
-  }
-  into(artifactDirectory)
-}
+stonecutter parameters { properties { tags(current.version) } }
 
 val availableVersions = stonecutter.tree.nodes.map { it.metadata.version }.toSet()
-val selectedVersions = providers.gradleProperty("publishVersions")
-  .orElse(providers.environmentVariable("PUBLISH_VERSIONS"))
-  .orNull
-  ?.takeIf { it.isNotBlank() }
-  ?.split(Regex("[,\\s]+"))
-  ?.filter { it.isNotBlank() }
-  ?.toSet()
-  ?: availableVersions
-require(selectedVersions.isNotEmpty() && availableVersions.containsAll(selectedVersions)) {
-  "Unknown or empty publish version selection: $selectedVersions. Available: $availableVersions"
+val publishVersions = when (val requestedVersions = providers.gradleProperty("publishVersions").getOrElse("").trim()) {
+  "" -> emptySet()
+  "all" -> availableVersions
+  else -> requestedVersions.split(',').map(String::trim).toSet()
+}
+require(availableVersions.containsAll(publishVersions)) {
+  "Unknown Minecraft versions: ${publishVersions - availableVersions}. Available: $availableVersions"
 }
 
-val targets = stonecutter.tree.nodes.filter { it.metadata.version in selectedVersions }.map { it.metadata.version }
-val modrinthId =
-  providers.gradleProperty("modrinthProjectId")
-    .orElse(providers.environmentVariable("MODRINTH_PROJECT_ID"))
-    .orElse(property("mod.modrinth_id") as String)
-val curseforgeId =
-  providers.gradleProperty("curseforgeProjectId")
-    .orElse(providers.environmentVariable("CURSEFORGE_PROJECT_ID"))
-    .orElse(property("mod.curseforge_id") as String)
-val publishModrinth = providers.gradleProperty("publishModrinth").map(String::toBoolean).orElse(true).get()
-val publishCurseForge = providers.gradleProperty("publishCurseForge").map(String::toBoolean).orElse(true).get()
-val publishGitHub = providers.gradleProperty("publishGitHub").map(String::toBoolean).orElse(true).get()
+val curseForgeEnabled = providers.gradleProperty("publishCurseForge").getOrElse("true").toBooleanStrict()
+val modrinthEnabled = providers.gradleProperty("publishModrinth").getOrElse("true").toBooleanStrict()
+extra.set("selectedPublishVersions", publishVersions)
+extra.set("curseForgeEnabled", curseForgeEnabled)
+extra.set("modrinthEnabled", modrinthEnabled)
 
-publishMods {
-  version.set(modVersion)
-  displayName.set("$modName $modVersion")
-  changelog.set(providers.gradleProperty("changelog").orElse(providers.environmentVariable("CHANGELOG")))
-  type.set(ReleaseType.valueOf(providers.gradleProperty("releaseType").orElse("STABLE").get().uppercase()))
-  dryRun.set(providers.gradleProperty("publishDryRun").map(String::toBoolean).orElse(false))
-
-  targets.forEach { minecraft ->
-    val releases = stonecutter.properties.raw(minecraft, "mod", "mc_releases").asList().map { it.toString() }
-    val artifact = artifactDirectory.map { it.file("$modId-$modVersion+$minecraft.jar") }
-    val suffix = minecraft.replace('.', '_')
-    if (publishModrinth) {
-      modrinth("modrinth_$suffix") {
-        projectId.set(modrinthId)
-        accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        file.set(artifact)
-        version.set("$modVersion+$minecraft")
-        displayName.set("$modName $modVersion for $minecraft")
-        modLoaders.addAll("fabric", "neoforge")
-        minecraftVersions.addAll(releases)
-        environment.set(ModrinthEnvironment.CLIENT_ONLY)
-        requires("khazodacore")
-      }
-    }
-    if (publishCurseForge) {
-      curseforge("curseforge_$suffix") {
-        projectId.set(curseforgeId)
-        accessToken.set(providers.environmentVariable("CURSEFORGE_API_KEY"))
-        file.set(artifact)
-        version.set("$modVersion+$minecraft")
-        displayName.set("$modName $modVersion for $minecraft")
-        modLoaders.addAll("fabric", "neoforge")
-        minecraftVersions.addAll(releases)
-        client.set(true)
-        server.set(false)
-        requires("khazodacore")
-      }
+// build release and source jars and put them in one directory
+tasks.register<Sync>("buildAll") {
+  group = "build"
+  description = "Builds and collects jars for every minecraft version"
+  dependsOn(availableVersions.map { ":$it:build" })
+  val modVersion = project.property("mod.version")
+  availableVersions.forEach { minecraft ->
+    val label = stonecutter.properties.rawOrNull(minecraft, "mod", "mc_label") ?: minecraft
+    val name = "${project.property("mod.id")}-$modVersion+$label"
+    from("versions/$minecraft/build/libs") {
+      include("$name.jar", "$name-sources.jar")
     }
   }
+  into(layout.buildDirectory.dir("libs/$modVersion"))
+}
 
-  if (publishGitHub) {
-    github {
-      repository.set(providers.gradleProperty("githubRepository").orElse("khazoda-mods/leaf-litter-critters"))
-      accessToken.set(providers.environmentVariable("GITHUB_TOKEN"))
-      commitish.set(providers.environmentVariable("GITHUB_REF_NAME").orElse("main"))
-      val releaseVersion = if (selectedVersions == availableVersions) modVersion
-      else "$modVersion+${selectedVersions.sorted().joinToString("-")}"
-      version.set(releaseVersion)
-      tagName.set("v$releaseVersion")
-      val artifacts = targets.map { minecraft ->
-        artifactDirectory.map { it.file("$modId-$modVersion+$minecraft.jar") }
-      }
-      file.set(artifacts.first())
-      additionalFiles.from(artifacts.drop(1))
-    }
+// require explicit version selections
+val buildSelected = tasks.register("buildSelected") {
+  group = "build"
+  description = "Builds the selected publishing versions"
+  dependsOn(publishVersions.map { ":$it:build" })
+  if (publishVersions.isEmpty()) doFirst {
+    error("Select Minecraft versions or enter 'all'.")
   }
 }
 
-tasks.matching { it.name.startsWith("publish") }.configureEach {
-  dependsOn("buildAll")
+// make sure all builds completed successfully before doing any uploads
+tasks.register("publishMods") {
+  description = "Publishes the selected versions to the enabled platforms"
+  group = "publishing"
+  require(curseForgeEnabled || modrinthEnabled) {
+    "Select CurseForge, Modrinth or both."
+  }
+  dependsOn(buildSelected)
+  dependsOn(publishVersions.map { ":$it:publishMods" })
 }

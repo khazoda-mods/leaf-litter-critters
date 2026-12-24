@@ -4,16 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       minecraft_versions:
-        description: Minecraft versions to publish (CSV or spaces); blank publishes all
-        required: false
+        description: Minecraft versions to publish (csv or "all")
+        required: true
         type: string
       dry_run:
         description: Build without uploading
         default: false
-        type: boolean
-      publish_github:
-        description: Publish to GitHub Releases (update CHANGELOG.md before publishing)
-        default: true
         type: boolean
       publish_curseforge:
         description: Publish to CurseForge
@@ -30,7 +26,7 @@ on:
         options: [ STABLE, BETA, ALPHA ]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -43,18 +39,46 @@ jobs:
     env:
       PUBLISH_VERSIONS: ${{ inputs.minecraft_versions }}
       DRY_RUN: ${{ inputs.dry_run }}
+      PUBLISH_CURSEFORGE: ${{ inputs.publish_curseforge }}
+      PUBLISH_MODRINTH: ${{ inputs.publish_modrinth }}
       RELEASE_TYPE: ${{ inputs.release_type }}
     steps:
       - uses: actions/checkout@v5
 
-      - name: Validate release inputs
-        env:
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_PUBLISH_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_PUBLISH_TOKEN }}
-          PUBLISH_CURSEFORGE: ${{ inputs.publish_curseforge }}
-          PUBLISH_MODRINTH: ${{ inputs.publish_modrinth }}
+      - name: Validate Minecraft versions and read Java requirement
+        id: java
         run: |
-          test -s CHANGELOG.md || { echo "Add release notes to CHANGELOG.md before publishing."; exit 1; }
+          python3 - <<'PY'
+          import os, tomllib
+          from pathlib import Path
+          data = tomllib.loads(Path("stonecutter.properties.toml").read_text())
+          versions = [key for key, section in data.items() if "mc_releases" in section.get("mod", {})]
+          requested = os.environ["PUBLISH_VERSIONS"].strip()
+          if requested != "all" and any(v.strip() not in versions for v in requested.split(",")):
+              raise SystemExit(f"Select Minecraft versions from {', '.join(versions)} or enter 'all'.")
+
+          requirements = [int(data["deps"]["java"])]
+          requirements += [int(section["deps"]["java"]) for section in data.values()
+                           if isinstance(section, dict) and "java" in section.get("deps", {})]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"version={max(requirements)}\n")
+          PY
+
+      - name: Check release notes
+        run: |
+          test -s PUBLISH_CHANGELOG.md || { echo "Add release notes to PUBLISH_CHANGELOG.md before publishing."; exit 1; }
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ steps.java.outputs.version }}
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and publish
+        env:
+          CURSEFORGE_API_KEY: ${{ !inputs.dry_run && inputs.publish_curseforge && secrets.CURSEFORGE_PUBLISH_TOKEN || '' }}
+          MODRINTH_TOKEN: ${{ !inputs.dry_run && inputs.publish_modrinth && secrets.MODRINTH_PUBLISH_TOKEN || '' }}
+        run: |
           if [[ "$DRY_RUN" != "true" ]]; then
             if [[ "$PUBLISH_CURSEFORGE" == "true" ]]; then
               : "${CURSEFORGE_API_KEY:?CURSEFORGE_API_KEY is not configured}"
@@ -63,58 +87,8 @@ jobs:
               : "${MODRINTH_TOKEN:?MODRINTH_TOKEN is not configured}"
             fi
           fi
-
-      - name: Read Java requirement
-        id: java
-        run: |
-          python3 - <<'PY'
-          import os, tomllib
-          from pathlib import Path
-          data = tomllib.loads(Path("stonecutter.properties.toml").read_text())
-          requirements = [int(data["deps"]["java"])]
-          requirements += [int(section["deps"]["java"]) for section in data.values()
-                           if isinstance(section, dict) and "java" in section.get("deps", {})]
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"version={max(requirements)}\n")
-          PY
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: ${{ steps.java.outputs.version }}
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build all versions
-        run: |
           chmod +x gradlew
-          ./gradlew buildAll --console plain
-
-      - name: Publish GitHub release
-        if: ${{ inputs.publish_github }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          CHANGELOG="$(cat CHANGELOG.md)" ./gradlew publishMods \
+          ./gradlew :publishMods -PpublishVersions="$PUBLISH_VERSIONS" \
             -PpublishDryRun="$DRY_RUN" -PreleaseType="$RELEASE_TYPE" \
-            -PpublishGitHub=true -PpublishCurseForge=false -PpublishModrinth=false \
-            --no-parallel --console plain
-
-      - name: Publish CurseForge files
-        if: ${{ inputs.publish_curseforge }}
-        env:
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_PUBLISH_TOKEN }}
-        run: |
-          CHANGELOG="$(cat CHANGELOG.md)" ./gradlew publishMods \
-            -PpublishDryRun="$DRY_RUN" -PreleaseType="$RELEASE_TYPE" \
-            -PpublishGitHub=false -PpublishCurseForge=true -PpublishModrinth=false \
-            --no-parallel --console plain
-
-      - name: Publish Modrinth files
-        if: ${{ inputs.publish_modrinth }}
-        env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_PUBLISH_TOKEN }}
-        run: |
-          CHANGELOG="$(cat CHANGELOG.md)" ./gradlew publishMods \
-            -PpublishDryRun="$DRY_RUN" -PreleaseType="$RELEASE_TYPE" \
-            -PpublishGitHub=false -PpublishCurseForge=false -PpublishModrinth=true \
+            -PpublishCurseForge="$PUBLISH_CURSEFORGE" -PpublishModrinth="$PUBLISH_MODRINTH" \
             --no-parallel --console plain

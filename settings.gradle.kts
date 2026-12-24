@@ -28,7 +28,7 @@ gradle.beforeProject {
 //    repositories.mavenLocal { content { includeGroup("com.khazoda") } }
 }
 
-if (providers.gradleProperty("neoforge").isPresent) {
+if (providers.gradleProperty("neoforge").isPresent || System.getProperty("idea.sync.active").toBoolean()) {
   include(":neoforge")
   project(":neoforge").projectDir = file("dev/neoforge")
 }

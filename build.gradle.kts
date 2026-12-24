@@ -1,16 +1,19 @@
+import me.modmuss50.mpp.PublishModTask
+import me.modmuss50.mpp.ReleaseType
+import me.modmuss50.mpp.platforms.modrinth.ModrinthEnvironment
+
 plugins {
   id("net.fabricmc.fabric-loom")
+  id("me.modmuss50.mod-publish-plugin")
 }
 
 fun prop(name: String): String = sc.properties[name]
 
 group = prop("mod.group")
-version = "${prop("mod.version")}+${sc.current.version}"
+version = "${prop("mod.version")}+${findProperty("mod.mc_label") ?: sc.current.version}"
 base.archivesName = prop("mod.id")
 
-require(sc.current.parsed >= "26.1") { "This project targets Minecraft 26.1+" }
 val requiredJava = prop("deps.java").toInt()
-
 java {
   withSourcesJar()
   toolchain.languageVersion = JavaLanguageVersion.of(requiredJava)
@@ -72,7 +75,7 @@ tasks.processResources {
     "fabric_loader" to prop("deps.fabric_loader"),
     "khazodacore" to prop("deps.khazodacore"),
     "java" to requiredJava,
-    "neoforge_branding" to if (sc.current.parsed >= "26.2") "iconFile = \"$icon\"\n" + "bannerFile = \"$banner\"\n" + "iconBlur = false"
+    "neoforge_branding" to if (sc.current.parsed >= "26.2") "iconFile = \"$icon\"\nbannerFile = \"$banner\"\niconBlur = false"
     else ""
   )
   inputs.properties(props)
@@ -81,7 +84,40 @@ tasks.processResources {
   filesMatching("*.mixins.json") { expand(mixinProps) }
 }
 
-tasks.withType<Jar>().configureEach {
-  isPreserveFileTimestamps = false
-  isReproducibleFileOrder = true
+val selectedPublishVersions = rootProject.extra["selectedPublishVersions"] as Set<*>
+if (sc.current.version in selectedPublishVersions) {
+  val mcReleases = sc.properties.raw("mod", "mc_releases").asList().map { it.toString() }
+
+  publishMods {
+    file.set(tasks.named<Jar>("jar").flatMap { it.archiveFile })
+    displayName.set(version)
+    changelog.set(rootProject.file("PUBLISH_CHANGELOG.md").readText())
+    type.set(ReleaseType.valueOf(providers.gradleProperty("releaseType").getOrElse("STABLE").uppercase()))
+    dryRun.set(providers.gradleProperty("publishDryRun").getOrElse("false").toBooleanStrict())
+    modLoaders.addAll("fabric", "neoforge")
+
+    if (rootProject.extra["modrinthEnabled"] == true) {
+      modrinth {
+        projectId.set(prop("mod.modrinth_id"))
+        accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
+        minecraftVersions.addAll(mcReleases)
+        environment.set(ModrinthEnvironment.CLIENT_ONLY)
+        requires("khazodacore")
+      }
+    }
+    if (rootProject.extra["curseForgeEnabled"] == true) {
+      curseforge {
+        projectId.set(prop("mod.curseforge_id"))
+        accessToken.set(providers.environmentVariable("CURSEFORGE_API_KEY"))
+        minecraftVersions.addAll(mcReleases)
+        javaVersions.add(JavaVersion.toVersion(requiredJava))
+        client.set(true)
+        requires("khazodacore")
+      }
+    }
+  }
+}
+
+tasks.withType<PublishModTask>().configureEach {
+  mustRunAfter(rootProject.tasks.named("buildSelected"))
 }
