@@ -1,5 +1,8 @@
 {
   "config.llc.title": "Leaf Litter Critters Settings",
+  "config.llc.section.general": "General",
+  "config.llc.section.spawn_rates": "Spawn rates",
+  "config.llc.section.particle_limits": "Particle limits",
   "config.llc.bitesize_bugs": "Bite-size bugs",
   "config.llc.bitesize_bugs.tooltip": "Use two-pixel textures for critters instead",
   "config.llc.yellow_flies_all_biomes": "Yellow flies in all biomes",

@@ -3,6 +3,7 @@ package com.khazoda.llc;
 import com.khazoda.core.config.KhazConfig;
 import com.khazoda.core.config.KhazConfig.Entry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Style;
 
 public final class CritterConfig {
   static final Entry<Boolean> BITESIZE_BUGS = KhazConfig.bool(
@@ -55,14 +56,29 @@ public final class CritterConfig {
       "maximum critters at once, 0 disables them")
     .localOnly();
 
+  private static final Style SECTION_STYLE = Style.EMPTY.withColor(0x39823a);
+
   public static final KhazConfig CONFIG = KhazConfig.of("Leaf Litter Critters", "llc",
     Minecraft.getInstance().gameDirectory.toPath().resolve("config"),
-    BITESIZE_BUGS, YELLOW_FLIES_ALL_BIOMES,
-    AMBIENT_SPAWN_RATE, WALKING_SPAWN_RATE, BREAKING_SPAWN_RATE, MOB_DEATH_SPAWN_RATE,
-    MAX_AMBIENT_PARTICLES, MAX_WALKING_PARTICLES, MAX_BREAKING_PARTICLES, MAX_MOB_DEATH_PARTICLES);
 
-  private CritterConfig() {
-  }
+    KhazConfig.section("XGeneral", "config.llc.section.general", SECTION_STYLE),
+    BITESIZE_BUGS,
+    YELLOW_FLIES_ALL_BIOMES,
+
+    KhazConfig.section("XSpawn rates", "config.llc.section.spawn_rates", SECTION_STYLE),
+    AMBIENT_SPAWN_RATE,
+    WALKING_SPAWN_RATE,
+    BREAKING_SPAWN_RATE,
+    MOB_DEATH_SPAWN_RATE,
+
+    KhazConfig.section("XParticle limits", "config.llc.section.particle_limits", SECTION_STYLE),
+    MAX_AMBIENT_PARTICLES,
+    MAX_WALKING_PARTICLES,
+    MAX_BREAKING_PARTICLES,
+    MAX_MOB_DEATH_PARTICLES
+  );
+
+  private CritterConfig() {}
 
   static double spawnRate(SpawnCause cause) {
     return switch (cause) {
