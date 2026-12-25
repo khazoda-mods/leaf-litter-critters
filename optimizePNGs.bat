@@ -1,2 +1,3 @@
 @echo off
-oxipng -o max --strip safe --zopfli --recursive "%~dp0src\main\resources\assets"
+:: best double pass lossless png compression (as of 2026/12/25)
+oxipng -o max -sr "%~dp0src\main\resources\assets" && oxipng -o max -sr --zopfli "%~dp0src\main\resources\assets"
