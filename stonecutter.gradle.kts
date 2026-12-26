@@ -30,15 +30,10 @@ tasks.register<Sync>("buildAll") {
   group = "build"
   description = "Builds and collects jars for every minecraft version"
   dependsOn(availableVersions.map { ":$it:build" })
-  val modVersion = project.property("mod.version")
-  availableVersions.forEach { minecraft ->
-    val label = stonecutter.properties.rawOrNull(minecraft, "mod", "mc_label") ?: minecraft
-    val name = "${project.property("mod.id")}-$modVersion+$label"
-    from("versions/$minecraft/build/libs") {
-      include("$name.jar", "$name-sources.jar")
-    }
+  for (taskName in listOf("jar", "sourcesJar")) {
+    from(stonecutter.tasks.named(taskName).map { tasks -> tasks.values.map { it.get().outputs.files } })
   }
-  into(layout.buildDirectory.dir("libs/$modVersion"))
+  into(layout.buildDirectory.dir("libs/${project.property("mod.version")}"))
 }
 
 // require explicit version selections

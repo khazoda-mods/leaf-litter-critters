@@ -4,33 +4,27 @@
   "version": "${version}",
   "name": "${name}",
   "description": "${description}",
-  "authors": [
-    "${authors}"
-  ],
+  "authors": ["${authors}"],
+  "license": "${license}",
   "contact": {
     "homepage": "${homepage}",
     "sources": "${sources}",
     "issues": "${issues}"
   },
-  "license": "${license}",
   "icon": "${icon}",
   "environment": "${environment}",
-  "mixins": [
-    "${mixins}"
-  ],
+  "mixins": ["${mixins}"],
   "depends": {
+    "java": ">=${java}",
+    "minecraft": "${fabric_minecraft}",
     "fabricloader": ">=${fabric_loader}",
-    "khazodacore": ">=${khazodacore}",
     "fabric-api-base": "*",
     "fabric-resource-loader-v1": "*",
-    "minecraft": "${fabric_minecraft}",
-    "java": ">=${java}"
+    "khazodacore": ">=${khazodacore}"
   },
   "custom": {
     "modmenu": {
-      "links": {
-        "modmenu.discord": "${discord}"
-      }
+      "links": { "modmenu.discord": "${discord}" }
     },
     "catalogue": {
       "banner": "${banner}",
